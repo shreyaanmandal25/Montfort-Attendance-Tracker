@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Montfort Attendance Tracker</title>
+<style>
+:root{
+  --navy:#0b2a5b; --navy-2:#123a7a; --gold:#e0a82e; --gold-dark:#b8851a;
+  --bg:#f2f5fa; --panel:#ffffff; --ink:#1b2533; --muted:#5d6b82; --line:#d9e0ec;
+  --ok:#1a7f4b; --bad:#b42318;
+  --font:Calibri,Carlito,'Segoe UI',Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;min-height:100vh;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+
+/* top bar + header */
+header{background:#fff;border-bottom:4px solid var(--gold);padding:14px 32px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px;margin-right:auto}
+.brand h1{margin:0;font-size:26px;line-height:1.1;color:var(--navy)}
+.brand small{color:var(--muted);font-size:14px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 16px;font-weight:600;color:var(--navy);cursor:pointer}
+nav button:hover{background:var(--bg)}
+nav button[aria-selected=true]{border-color:var(--gold-dark);background:var(--bg)}
+
+/* page title band */
+.band{background:linear-gradient(100deg,var(--navy) 0%,var(--navy-2) 100%);color:#fff;padding:26px 32px}
+.bandrow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.band h2{margin:0;font-size:30px}
+.band p{margin:4px 0 0;color:#cdd8ee}
+.band .rule{width:64px;height:4px;background:var(--gold);margin-top:12px;border-radius:2px}
+
+main{padding:28px 32px 40px;width:100%;max-width:1220px;margin:0 auto;flex:1}
+section[hidden]{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);gap:24px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}header,.band,main{padding-left:16px;padding-right:16px}}
+.panel{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:4px;padding:20px}
+.panel h3{font-size:20px;color:var(--navy);margin:0 0 14px}
+
+.cam{position:relative;background:#09111f;border-radius:4px;overflow:hidden;aspect-ratio:4/3}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.cam .idle{position:absolute;inset:0;display:grid;place-items:center;color:#a9b6d0;text-align:center;padding:20px}
+.cam::after{content:"";position:absolute;inset:14px;pointer-events:none;
+  background:
+   linear-gradient(var(--gold),var(--gold)) top left/22px 3px,linear-gradient(var(--gold),var(--gold)) top left/3px 22px,
+   linear-gradient(var(--gold),var(--gold)) top right/22px 3px,linear-gradient(var(--gold),var(--gold)) top right/3px 22px,
+   linear-gradient(var(--gold),var(--gold)) bottom left/22px 3px,linear-gradient(var(--gold),var(--gold)) bottom left/3px 22px,
+   linear-gradient(var(--gold),var(--gold)) bottom right/22px 3px,linear-gradient(var(--gold),var(--gold)) bottom right/3px 22px;
+  background-repeat:no-repeat}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.btn{background:var(--gold);color:var(--navy);border:0;border-radius:4px;padding:10px 20px;font-weight:700;cursor:pointer}
+.btn:hover{background:#ecb93f}
+.btn.alt{background:var(--navy);color:#fff}.btn.alt:hover{background:var(--navy-2)}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid var(--line);padding:6px 12px;font-weight:600}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--navy-2);outline-offset:2px}
+label{display:block;font-size:14px;font-weight:600;color:var(--navy);margin-bottom:4px}
+input[type=text],input[type=date]{width:100%;padding:9px 11px;border:1px solid #b9c4d9;border-radius:4px;background:#fff}
+input[type=file]{width:100%}
+input[type=range]{accent-color:var(--navy)}
+.field{margin-bottom:14px}
+.count{font-size:44px;line-height:1;color:var(--navy)}
+.count span{font-size:17px;color:var(--muted);font-family:var(--font)}
+ul.list{list-style:none;margin:14px 0 0;padding:0;max-height:430px;overflow:auto}
+ul.list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.thumb{width:44px;height:44px;border-radius:50%;object-fit:cover;background:var(--line);flex:none;border:2px solid var(--gold)}
+.meta{min-width:0;flex:1}
+.meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--navy)}
+.meta small{color:var(--muted)}
+.time{font-variant-numeric:tabular-nums;color:var(--ok);font-weight:700}
+.empty{color:var(--muted);padding:14px 0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:24px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:4px;padding:12px;background:#fbfcfe}
+.card .thumb{width:58px;height:58px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{background:var(--navy);color:#fff;text-align:left;padding:10px;font-weight:600}
+td{padding:9px 10px;border-bottom:1px solid var(--line)}
+tbody tr:nth-child(even){background:#f7f9fd}
+.tablewrap{overflow-x:auto;border-radius:4px}
+.notice{background:#fdecea;color:#8a1c12;border:1px solid #f3b9b3;border-left:5px solid var(--bad);padding:12px 16px;border-radius:4px;margin-bottom:20px}
+.notice[hidden]{display:none}
+.prev{width:110px;height:110px;object-fit:cover;border-radius:4px;border:2px solid var(--gold);margin-top:10px;display:block}
+.prev[hidden]{display:none}
+dialog{border:0;border-top:4px solid var(--navy);border-radius:4px;padding:18px;width:min(92vw,520px)}
+dialog::backdrop{background:rgba(11,42,91,.6)}
+dialog video{width:100%;border-radius:4px;background:#09111f;display:block}
+.hint{color:var(--muted);font-size:14px;margin:10px 0 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:9;align-items:center}
+.t{display:flex;align-items:center;gap:10px;background:var(--navy);color:#fff;padding:10px 16px;border-radius:6px;border-left:5px solid var(--gold);box-shadow:0 6px 20px rgba(0,0,0,.28);max-width:92vw}
+.t.err{background:var(--bad);border-left-color:#fff}
+.t img{width:34px;height:34px;border-radius:50%;object-fit:cover}
+@media(prefers-reduced-motion:no-preference){.t{animation:pop .25s ease-out}@keyframes pop{from{transform:translateY(10px);opacity:0}}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div><h1>Montfort Attendance Tracker</h1><small>Face recognition attendance</small></div>
+  </div>
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-tab="attend">Take attendance</button>
+    <button role="tab" aria-selected="false" data-tab="students">Students</button>
+    <button role="tab" aria-selected="false" data-tab="records">Records</button>
+  </nav>
+</header>
+
+<div class="band">
+  <div class="bandrow">
+    <div>
+      <h2 id="pageTitle">Take attendance</h2>
+      <p id="pageSub"></p>
+      <div class="rule"></div>
+    </div>
+  </div>
+</div>
+
+<main>
+<div id="notice" class="notice" hidden>The storage server is not running, so students cannot be saved. Open the project folder, run <b>python server.py</b>, then open <b>http://localhost:8000</b> again.</div>
+<!-- ATTENDANCE -->
+<section id="attend">
+  <div class="grid">
+    <div class="panel">
+      <div class="cam">
+        <video id="video" muted playsinline></video>
+        <canvas id="overlay"></canvas>
+        <div class="idle" id="idle">Camera is off.<br>Press “Start camera” to begin.</div>
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn" id="camBtn" disabled>Loading…</button>
+      </div>
+      <!-- <p class="hint">Ask students to face the camera one at a time in good light. A student is marked present once their face is recognised for a few frames in a row.</p> -->
+    </div>
+    <div class="panel">
+      <h3>Present today</h3>
+      <div class="count"><span id="presentN">0</span> <span>of <span id="totalN">0</span> students</span></div>
+      <ul class="list" id="todayList"></ul>
+    </div>
+  </div>
+</section>
+
+<!-- STUDENTS -->
+<section id="students" hidden>
+  <div class="two">
+    <div class="panel">
+      <h3>Add a student</h3>
+      <div class="field"><label for="sName">Full name</label><input type="text" id="sName"></div>
+      <div class="row">
+        <div class="field" style="flex:1;min-width:130px"><label for="sRoll">Roll number</label><input type="text" id="sRoll"></div>
+        <div class="field" style="flex:1;min-width:130px"><label for="sCls">Class and section</label><input type="text" id="sCls"></div>
+      </div>
+      <div class="field"><label for="sPhoto">Reference photo (clear, front-facing, one face)</label>
+        <div class="row" style="align-items:center">
+          <input type="file" id="sPhoto" accept="image/*" style="width:auto;flex:1;min-width:180px">
+          <span class="hint" style="margin:0">or</span>
+          <button type="button" class="btn alt" id="takeBtn">Take photo</button>
+        </div>
+        <img id="photoPrev" class="prev" alt="Selected photo preview" hidden></div>
+      <button class="btn" id="addBtn" disabled>Save student</button>
+      <!-- <p class="hint">Each student is saved in the <b>students</b> folder with their photo and details, so you only register once. Saving the same roll number again with another photo makes recognition more accurate.</p> -->
+    </div>
+    <div class="panel">
+      <h3>Registered students</h3>
+      <div id="cards" class="cards"></div>
+    </div>
+  </div>
+</section>
+
+<!-- RECORDS -->
+<section id="records" hidden>
+  <div class="panel">
+    <div class="row" style="margin-bottom:16px">
+      <div><label for="rDate">Date</label><input type="date" id="rDate"></div>
+      <button class="btn alt" id="exportDay">Download this day (CSV)</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Roll</th><th>Name</th><th>Class</th><th>Time</th><th>Status</th></tr></thead>
+        <tbody id="recBody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
+
+<dialog id="shot">
+  <h3 style="color:var(--navy);margin:0 0 12px">Take photo</h3>
+  <video id="shotVideo" muted playsinline></video>
+  <p class="hint">Face the camera in good light, then press Capture.</p>
+  <div class="row" style="margin-top:12px">
+    <button type="button" class="btn" id="shotSnap">Capture</button>
+    <button type="button" class="btn alt" id="shotCancel">Cancel</button>
+  </div>
+</dialog>
+<div id="toast" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const MATCH_THRESHOLD = 0.51;
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const nowTime = () => new Date().toLocaleTimeString('en-GB');
+const api = async (url, opts) => { const r = await fetch(url, opts); if (!r.ok) throw new Error(r.status); return r.json(); };
+const post = (url, body) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+let students = [], records = [];
+let matcher = null, stream = null, running = false, modelsReady = false, serverOk = false;
+const streak = {};
+
+function toast(msg, isErr, img) {
+  const t = document.createElement('div');
+  t.className = 't' + (isErr ? ' err' : '');
+  t.innerHTML = (img ? `<img src="${img}" alt="">` : '') + `<span>${esc(msg)}</span>`;
+  $('#toast').appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+function updateAddBtn() { $('#addBtn').disabled = !(modelsReady && serverOk); }
+
+/* ---------- tabs ---------- */
+const TITLES = {
+  attend: ['Take attendance', () => new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })],
+  students: ['Students', () => 'Add students and their reference photos'],
+  records: ['Attendance records', () => 'View and download attendance by date'],
+};
+function showTab(id) {
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === id));
+  Object.keys(TITLES).forEach(k => $('#' + k).hidden = k !== id);
+  $('#pageTitle').textContent = TITLES[id][0]; $('#pageSub').textContent = TITLES[id][1]();
+  if (id === 'records') renderRecords();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+/* ---------- start-up: load saved students and attendance from the folder ---------- */
+(async () => {
+  try {
+    [students, records] = await Promise.all([api('/api/students'), api('/api/attendance')]);
+    serverOk = true;
+  } catch { $('#notice').hidden = false; }
+  updateAddBtn(); buildMatcher(); renderStudents(); renderToday();
+})();
+
+/* ---------- face models ---------- */
+(async () => {
+  try {
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+    ]);
+    modelsReady = true; updateAddBtn();
+    $('#camBtn').textContent = 'Start camera'; $('#camBtn').disabled = false;
+  } catch {
+    $('#camBtn').textContent = 'Unavailable';
+    toast('Could not load face models. Check your internet and refresh the page.', true);
+  }
+})();
+
+function buildMatcher() {
+  const labeled = students.filter(s => s.descs?.length)
+    .map(s => new faceapi.LabeledFaceDescriptors(s.id, s.descs.map(d => new Float32Array(d))));
+  matcher = labeled.length ? new faceapi.FaceMatcher(labeled, MATCH_THRESHOLD) : null;
+}
+
+/* ---------- adding students ---------- */
+async function descriptorFromImage(img) {
+  const det = await faceapi.detectSingleFace(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
+    .withFaceLandmarks().withFaceDescriptor();
+  if (!det) return null;
+  const b = det.detection.box, c = document.createElement('canvas');
+  c.width = c.height = 96;
+  const pad = b.width * 0.25, sz = Math.max(b.width, b.height) + pad * 2;
+  c.getContext('2d').drawImage(img, b.x - pad, b.y - pad, sz, sz, 0, 0, 96, 96);
+  return { desc: Array.from(det.descriptor), thumb: c.toDataURL('image/jpeg', 0.7) };
+}
+function photoDataUrl(img, max = 640) {
+  const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.9);
+}
+
+let photo = null, shotStream = null;
+function setPhoto(blob) {
+  const p = $('#photoPrev');
+  if (p.src.startsWith('blob:')) URL.revokeObjectURL(p.src);
+  photo = blob || null;
+  if (photo) { p.src = URL.createObjectURL(photo); p.hidden = false; } else { p.removeAttribute('src'); p.hidden = true; }
+}
+$('#sPhoto').onchange = e => setPhoto(e.target.files[0]);
+
+$('#takeBtn').onclick = async () => {
+  if (running) stopCam();
+  try { shotStream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false }); }
+  catch { return toast('Camera blocked. Allow camera access and open this page via localhost or https.', true); }
+  const v = $('#shotVideo'); v.srcObject = shotStream; $('#shot').showModal(); await v.play();
+};
+function closeShot() {
+  shotStream?.getTracks().forEach(t => t.stop()); shotStream = null;
+  $('#shotVideo').srcObject = null; if ($('#shot').open) $('#shot').close();
+}
+$('#shotCancel').onclick = closeShot;
+$('#shot').addEventListener('cancel', closeShot);
+$('#shotSnap').onclick = () => {
+  const v = $('#shotVideo'); if (!v.videoWidth) return;
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  c.toBlob(b => { $('#sPhoto').value = ''; setPhoto(b); closeShot(); toast('Photo captured. Now press Save student.'); }, 'image/jpeg', 0.92);
+};
+
+$('#addBtn').onclick = async () => {
+  const name = $('#sName').value.trim(), roll = $('#sRoll').value.trim(), cls = $('#sCls').value.trim(), file = photo;
+  if (!name || !roll || !file) return toast('Enter name, roll number and add a photo.', true);
+  $('#addBtn').disabled = true; $('#addBtn').textContent = 'Reading face…';
+  try {
+    const img = await faceapi.bufferToImage(file);
+    const res = await descriptorFromImage(img);
+    if (!res) toast('No face found in this photo. Use a clear front-facing photo.', true);
+    else {
+      const saved = await post('/api/students', { name, roll, cls, photo: photoDataUrl(img), thumb: res.thumb, desc: res.desc });
+      const i = students.findIndex(x => x.id === saved.id);
+      if (i >= 0) students[i] = saved; else students.push(saved);
+      toast(`${name} saved in the students folder.`, false, res.thumb);
+      ['sName','sRoll','sCls','sPhoto'].forEach(id => $('#' + id).value = ''); setPhoto(null);
+      buildMatcher(); renderStudents(); renderToday();
+    }
+  } catch { toast('Could not save this student. Check the photo and that server.py is running.', true); }
+  updateAddBtn(); $('#addBtn').textContent = 'Save student';
+};
+
+function renderStudents() {
+  $('#cards').innerHTML = students.length ? students.map(s => `
+    <div class="card">
+      <img class="thumb" src="${esc(s.thumb)}" alt="">
+      <div class="meta"><b>${esc(s.name)}</b><small>${esc(s.roll)}${s.cls ? ' · ' + esc(s.cls) : ''} · ${s.photos} photo${s.photos > 1 ? 's' : ''}</small></div>
+      <button class="btn danger" data-del="${esc(s.id)}" aria-label="Delete ${esc(s.name)}">Delete</button>
+    </div>`).join('') : '<p class="empty">No students yet. Add the first student using the form.</p>';
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const s = students.find(x => x.id === b.dataset.del);
+    if (!confirm(`Delete ${s.name}? Their folder with the photos will be removed. Past attendance records stay.`)) return;
+    try {
+      await api('/api/students/' + encodeURIComponent(s.id), { method: 'DELETE' });
+      students = students.filter(x => x.id !== s.id);
+      buildMatcher(); renderStudents(); renderToday();
+    } catch { toast('Could not delete. Is server.py running?', true); }
+  });
+}
+
+/* ---------- camera + recognition ---------- */
+$('#camBtn').onclick = async () => {
+  if (running) return stopCam();
+  if (!students.length) return toast('Add at least one student with a photo first.', true);
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+  } catch { return toast('Camera blocked. Allow camera access and open this page via localhost or https.', true); }
+  const v = $('#video'); v.srcObject = stream; await v.play();
+  $('#idle').style.display = 'none'; $('#camBtn').textContent = 'Stop camera';
+  running = true; loop();
+};
+function stopCam() {
+  running = false; stream?.getTracks().forEach(t => t.stop());
+  $('#video').srcObject = null; $('#idle').style.display = 'grid'; $('#camBtn').textContent = 'Start camera';
+  const c = $('#overlay'); c.getContext('2d').clearRect(0, 0, c.width, c.height);
+}
+
+async function loop() {
+  const v = $('#video'), c = $('#overlay');
+  while (running) {
+    if (v.videoWidth) {
+      if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
+      const dets = await faceapi.detectAllFaces(v, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
+        .withFaceLandmarks().withFaceDescriptors();
+      const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+      const seen = new Set();
+      for (const d of dets) {
+        const m = matcher ? matcher.findBestMatch(d.descriptor) : { label: 'unknown', distance: 1 };
+        const s = m.label !== 'unknown' ? students.find(x => x.id === m.label) : null;
+        const b = d.detection.box;
+        const col = s ? '#22c55e' : '#ef4444';
+        ctx.lineWidth = 3; ctx.strokeStyle = col; ctx.strokeRect(b.x, b.y, b.width, b.height);
+        const label = s ? `${s.name}  ${Math.round((1 - m.distance) * 100)}%` : 'Unknown';
+        ctx.font = '600 17px Calibri, Carlito, "Segoe UI", Arial, sans-serif';
+        const w = ctx.measureText(label).width + 14;
+        ctx.fillStyle = col; ctx.fillRect(b.x, Math.max(0, b.y - 26), w, 26);
+        ctx.fillStyle = '#fff'; ctx.fillText(label, b.x + 7, Math.max(18, b.y - 8));
+        if (s) { seen.add(s.id); streak[s.id] = (streak[s.id] || 0) + 1; if (streak[s.id] >= 3) markPresent(s); }
+      }
+      for (const id in streak) if (!seen.has(id)) streak[id] = 0;
+    }
+    await new Promise(r => setTimeout(r, 120));
+  }
+}
+
+function markPresent(s) {
+  const date = today();
+  if (records.some(r => r.date === date && r.sid === s.id)) return;
+  records.push({ sid: s.id, roll: s.roll, name: s.name, cls: s.cls, date, time: nowTime() });
+  post('/api/attendance', records).catch(() => toast('Could not save attendance to the file.', true));
+  toast(`${s.name} marked present`, false, s.thumb);
+  renderToday();
+}
+
+/* ---------- lists ---------- */
+function renderToday() {
+  const rows = records.filter(r => r.date === today()).reverse();
+  $('#presentN').textContent = rows.length; $('#totalN').textContent = students.length;
+  $('#todayList').innerHTML = rows.length ? rows.map(r => {
+    const s = students.find(x => x.id === r.sid);
+    return `<li><img class="thumb" src="${s ? esc(s.thumb) : ''}" alt=""><div class="meta"><b>${esc(r.name)}</b><small>${esc(r.roll)}${r.cls ? ' · ' + esc(r.cls) : ''}</small></div><span class="time">${esc(r.time)}</span></li>`;
+  }).join('') : '<li class="empty">Nobody marked yet. Start the camera.</li>';
+}
+
+function renderRecords() {
+  const date = $('#rDate').value || today();
+  const present = records.filter(r => r.date === date);
+  const absent = students.filter(s => !present.some(r => r.sid === s.id));
+  const row = (r, st) => `<tr><td>${esc(r.roll)}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${esc(r.time || '')}</td><td style="color:var(${st === 'Present' ? '--ok' : '--bad'});font-weight:700">${st}</td></tr>`;
+  $('#recBody').innerHTML = present.map(r => row(r, 'Present')).join('') + absent.map(s => row(s, 'Absent')).join('')
+    || '<tr><td colspan="5" class="empty">No students or records yet.</td></tr>';
+}
+$('#rDate').value = today(); $('#rDate').onchange = renderRecords;
+
+function csv(rows, name) {
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const text = ['Date,Time,Roll,Name,Class', ...rows.map(r => [r.date, r.time, r.roll, r.name, r.cls].map(q).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click();
+}
+$('#exportDay').onclick = () => csv(records.filter(r => r.date === ($('#rDate').value || today())), `attendance-${$('#rDate').value || today()}.csv`);
+
+showTab('attend'); renderStudents(); renderToday();
+</script>
+</body>
+</html>
